@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>词语练习 · Word Practice</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:    #3b82f6;
+      --blue-dk: #2563eb;
+      --green:   #10b981;
+      --green-dk:#059669;
+      --bg:      #f1f5f9;
+      --panel:   #ffffff;
+      --border:  #e2e8f0;
+      --text:    #1e293b;
+      --muted:   #94a3b8;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: #1e293b;
+      color: white;
+      height: 58px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,.3);
+    }
+    .site-title { font-size: 1.2rem; font-weight: 700; }
+    .site-title span { font-size: .8rem; font-weight: 400; color: #93c5fd; margin-left: 10px; }
+
+    /* ── TOGGLE ── */
+    .toggle-group { display: flex; align-items: center; gap: 9px; font-size: .88rem; user-select: none; }
+    .tgl-lbl { color: #64748b; }
+    .tgl-lbl.on { color: #e2e8f0; font-weight: 600; }
+
+    .toggle-wrap { position: relative; width: 50px; height: 26px; cursor: pointer; }
+    .toggle-wrap input { display: none; }
+    .t-track { position: absolute; inset: 0; background: #475569; border-radius: 13px; transition: background .3s; }
+    .t-thumb { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: transform .3s; pointer-events: none; }
+    .toggle-wrap input:checked ~ .t-track { background: var(--green); }
+    .toggle-wrap input:checked ~ .t-thumb { transform: translateX(24px); }
+
+    /* ── LAYOUT ── */
+    main { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 190px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .sidebar-label {
+      font-size: .67rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1.5px;
+      color: var(--muted); padding: 0 4px; margin-bottom: 3px;
+    }
+    .cat-btn {
+      width: 100%;
+      padding: 11px 13px;
+      border: 2px solid var(--border); border-radius: 10px;
+      background: white; cursor: pointer;
+      font-size: .9rem; font-weight: 600; color: var(--text);
+      text-align: left; display: flex; align-items: center; gap: 8px;
+      transition: border-color .18s, background .18s, color .18s;
+    }
+    .cat-btn:hover  { border-color: var(--blue); color: var(--blue); background: #eff6ff; }
+    .cat-btn.active { border-color: var(--blue); background: var(--blue); color: white; }
+
+    /* ── CONTENT ── */
+    .content {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 28px; overflow: hidden;
+    }
+
+    /* placeholder */
+    .placeholder { text-align: center; color: var(--muted); user-select: none; }
+    .ph-icon { font-size: 4rem; opacity: .3; margin-bottom: 14px; }
+    .ph-text { font-size: 1rem; font-weight: 600; }
+    .ph-sub  { font-size: .82rem; margin-top: 6px; opacity: .7; }
+
+    /* card */
+    .card { display: flex; flex-direction: column; align-items: center; gap: 20px; max-width: 620px; width: 100%; }
+
+    .image-frame {
+      position: relative; width: 100%;
+      border-radius: 18px; overflow: hidden;
+      box-shadow: 0 10px 36px rgba(0,0,0,.16);
+      background: #dde1e7; aspect-ratio: 4/3;
+    }
+    .word-image { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* CSS fallback when no image loads */
+    .css-fallback {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white; font-size: 2.2rem; font-weight: 800;
+      letter-spacing: 2px; text-shadow: 0 2px 8px rgba(0,0,0,.35);
+    }
+
+    .word-overlay {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 54px 20px 18px;
+      background: linear-gradient(transparent, rgba(0,0,0,.72));
+      text-align: center;
+      transition: opacity .3s;
+    }
+    .word-overlay.hidden { opacity: 0; pointer-events: none; }
+    .chinese-word {
+      font-size: 2.8rem; font-weight: 800; color: white;
+      letter-spacing: 6px; text-shadow: 0 2px 10px rgba(0,0,0,.5);
+    }
+
+    /* spinner */
+    .loading-frame {
+      width: 100%; aspect-ratio: 4/3;
+      display: flex; align-items: center; justify-content: center;
+      background: #e8ecf0; border-radius: 18px;
+    }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 4px solid #c8d0da; border-top-color: var(--blue);
+      border-radius: 50%; animation: spin .75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* controls */
+    .controls { display: flex; align-items: center; gap: 16px; }
+
+    .speaker-btn {
+      width: 58px; height: 58px; border: none; border-radius: 50%;
+      background: var(--green); cursor: pointer; font-size: 1.5rem;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(16,185,129,.42);
+      transition: background .2s, transform .15s;
+    }
+    .speaker-btn:hover  { background: var(--green-dk); transform: scale(1.07); }
+    .speaker-btn:active { transform: scale(.93); }
+
+    .next-btn {
+      padding: 14px 32px;
+      background: var(--blue); color: white;
+      border: none; border-radius: 11px;
+      font-size: .95rem; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(59,130,246,.35);
+      transition: background .2s, transform .15s;
+    }
+    .next-btn:hover  { background: var(--blue-dk); }
+    .next-btn:active { transform: scale(.96); }
+
+    @media (max-width: 560px) {
+      .sidebar { width: 105px; padding: 12px 8px; gap: 6px; }
+      .cat-btn { padding: 9px 8px; font-size: .78rem; gap: 5px; }
+      .chinese-word { font-size: 2rem; letter-spacing: 3px; }
+      .content { padding: 14px; }
+      .site-title span { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="site-title">词语练习 <span>Word Practice</span></div>
+  <div class="toggle-group">
+    <span class="tgl-lbl" id="lbl-off">No Text</span>
+    <label class="toggle-wrap" title="Show / hide Chinese text">
+      <input type="checkbox" id="textToggle" checked>
+      <div class="t-track"></div>
+      <div class="t-thumb"></div>
+    </label>
+    <span class="tgl-lbl on" id="lbl-on">Text</span>
+  </div>
+</header>
+
+<main>
+  <nav class="sidebar">
+    <div class="sidebar-label">Categories</div>
+    <button class="cat-btn" data-cat="COLORS">🎨 Colors</button>
+    <button class="cat-btn" data-cat="PETS">🐾 Pets</button>
+    <button class="cat-btn" data-cat="ZOO">🦁 Zoo Animals</button>
+    <button class="cat-btn" data-cat="FRUIT">🍎 Fruit</button>
+    <button class="cat-btn" data-cat="HOME">🏠 Home</button>
+    <button class="cat-btn" data-cat="KITCHEN">🍽️ Kitchen</button>
+    <button class="cat-btn" data-cat="SEASONS">🌸 Seasons</button>
+  </nav>
+
+  <div class="content" id="content">
+    <div class="placeholder">
+      <div class="ph-icon">👈</div>
+      <div class="ph-text">Choose a category to begin</div>
+      <div class="ph-sub">Select from the menu on the left</div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ─────────────────────────────────────────────
+   WORD DATA
+   All wiki titles verified to return images.
+───────────────────────────────────────────── */
+const WORDS = {
+  COLORS: [
+    { english: 'Red',    chinese: '红色', wiki: 'Rose'             },
+    { english: 'Yellow', chinese: '黄色', wiki: 'Common sunflower' },
+    { english: 'Blue',   chinese: '蓝色', wiki: 'Hydrangea'        },
+    { english: 'Orange', chinese: '橙色', wiki: 'Pumpkin'          },
+    { english: 'Purple', chinese: '紫色', wiki: 'Wisteria'         },
+    { english: 'Green',  chinese: '绿色', wiki: 'Fern'             },
+    { english: 'Black',  chinese: '黑色', wiki: 'Black cat'        },
+    { english: 'White',  chinese: '白色', wiki: 'Swan'             },
+  ],
+  PETS: [
+    { english: 'Dog',     chinese: '狗',   wiki: 'Dog'        },
+    { english: 'Cat',     chinese: '猫',   wiki: 'Cat'        },
+    { english: 'Rabbit',  chinese: '兔子', wiki: 'Rabbit'     },
+    { english: 'Rooster', chinese: '公鸡', wiki: 'Chicken'    },
+    { english: 'Fish',    chinese: '鱼',   wiki: 'Goldfish'   },
+    { english: 'Bird',    chinese: '鸟',   wiki: 'Budgerigar' },
+    { english: 'Donkey',  chinese: '驴',   wiki: 'Donkey'     },
+    { english: 'Parrot',  chinese: '鹦鹉', wiki: 'Parrot'     },
+  ],
+  ZOO: [
+    { english: 'Gorilla',      chinese: '大猩猩', wiki: 'Gorilla'           },
+    { english: 'Owl',          chinese: '猫头鹰', wiki: 'Owl'               },
+    { english: 'Polar Bear',   chinese: '北极熊', wiki: 'Polar bear'        },
+    { english: 'Seal',         chinese: '海豹',   wiki: 'Harbor seal'       },
+    { english: 'Snow Leopard', chinese: '雪豹',   wiki: 'Snow leopard'      },
+    { english: 'Giraffe',      chinese: '长颈鹿', wiki: 'Giraffe'           },
+    { english: 'Zebra',        chinese: '斑马',   wiki: 'Zebra'             },
+    { english: 'Panda',        chinese: '熊猫',   wiki: 'Giant panda'       },
+  ],
+  FRUIT: [
+    { english: 'Apple',      chinese: '苹果',   wiki: 'Apple'          },
+    { english: 'Banana',     chinese: '香蕉',   wiki: 'Banana'         },
+    { english: 'Grape',      chinese: '葡萄',   wiki: 'Grape'          },
+    { english: 'Pineapple',  chinese: '菠萝',   wiki: 'Pineapple'      },
+    { english: 'Guava',      chinese: '番石榴', wiki: 'Guava'          },
+    { english: 'Orange',     chinese: '橙子',   wiki: 'Orange (fruit)' },
+    { english: 'Strawberry', chinese: '草莓',   wiki: 'Strawberry'     },
+  ],
+  HOME: [
+    { english: 'Living Room', chinese: '客厅', wiki: 'Living room' },
+    { english: 'Bathroom',    chinese: '浴室', wiki: 'Bathroom'    },
+    { english: 'Kitchen',     chinese: '厨房', wiki: 'Kitchen'     },
+    { english: 'Bedroom',     chinese: '卧室', wiki: 'Bedroom'     },
+  ],
+  KITCHEN: [
+    { english: 'Fork',       chinese: '叉子', wiki: 'Fork'              },
+    { english: 'Knife',      chinese: '刀',   wiki: 'Knife'             },
+    { english: 'Plate',      chinese: '盘子', wiki: 'Plate (dishware)'  },
+    { english: 'Glass',      chinese: '杯子', wiki: 'Highball glass'    },
+    { english: 'Chopsticks', chinese: '筷子', wiki: 'Chopsticks'        },
+    { english: 'Bowl',       chinese: '碗',   wiki: 'Bowl'              },
+    { english: 'Pot',        chinese: '锅',   wiki: 'Cooking pot'       },
+  ],
+  SEASONS: [
+    { english: 'Spring', chinese: '春天', wiki: 'Cherry blossom'    },
+    { english: 'Summer', chinese: '夏天', wiki: 'Beach'             },
+    { english: 'Fall',   chinese: '秋天', wiki: 'Autumn leaf color' },
+    { english: 'Winter', chinese: '冬天', wiki: 'Snow'              },
+  ],
+};
+
+/* ─── STATE ─── */
+let currentCat  = null;
+let currentWord = null;
+let lastIdx     = -1;
+let showText    = true;
+
+/* ─── TOGGLE ─── */
+document.getElementById('textToggle').addEventListener('change', function () {
+  showText = this.checked;
+  document.getElementById('lbl-off').classList.toggle('on', !showText);
+  document.getElementById('lbl-on').classList.toggle('on',   showText);
+  const ov = document.querySelector('.word-overlay');
+  if (ov) ov.classList.toggle('hidden', !showText);
+});
+
+/* ─── CATEGORY BUTTONS ─── */
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentCat = btn.dataset.cat;
+    lastIdx = -1;
+    loadWord();
+  });
+});
+
+/* ─── PICK RANDOM WORD (no consecutive repeat) ─── */
+function pickWord() {
+  const list = WORDS[currentCat];
+  if (list.length === 1) return list[0];
+  let idx;
+  do { idx = Math.floor(Math.random() * list.length); }
+  while (idx === lastIdx);
+  lastIdx = idx;
+  return list[idx];
+}
+
+/* ─── FETCH IMAGE FROM WIKIPEDIA ─── */
+async function fetchImage(wikiTitle) {
+  try {
+    const url = 'https://en.wikipedia.org/w/api.php?action=query' +
+      '&titles=' + encodeURIComponent(wikiTitle) +
+      '&prop=pageimages&pithumbsize=640&piprop=thumbnail' +
+      '&format=json&origin=*';
+    const res  = await fetch(url);
+    const data = await res.json();
+    const page = Object.values(data.query.pages)[0];
+    return page?.thumbnail?.source || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ─── LOAD WORD + IMAGE ─── */
+async function loadWord() {
+  const word = pickWord();
+  currentWord = word;
+
+  document.getElementById('content').innerHTML =
+    '<div class="loading-frame"><div class="spinner"></div></div>';
+
+  const imgUrl = await fetchImage(word.wiki);
+  renderCard(word, imgUrl);
+}
+
+/* ─── RENDER CARD ─── */
+function renderCard(word, imgUrl) {
+  const imgHtml = imgUrl
+    ? `<img class="word-image" src="${imgUrl}" alt="${word.english}"
+            onerror="this.style.display='none';this.nextElementSibling.style.display='flex';this.onerror=null">
+       <div class="css-fallback" style="display:none">${word.english}</div>`
+    : `<div class="css-fallback">${word.english}</div>`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="image-frame">
+        ${imgHtml}
+        <div class="word-overlay${showText ? '' : ' hidden'}">
+          <span class="chinese-word">${word.chinese}</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="speaker-btn" id="speakerBtn" title="Hear pronunciation">🔊</button>
+        <button class="next-btn"    id="nextBtn">Next Word →</button>
+      </div>
+    </div>`;
+
+  document.getElementById('speakerBtn').addEventListener('click', speakWord);
+  document.getElementById('nextBtn').addEventListener('click', loadWord);
+}
+
+/* ─── SPEECH ─── */
+function speakWord() {
+  if (!currentWord || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utt  = new SpeechSynthesisUtterance(currentWord.chinese);
+  utt.lang   = 'zh-CN';
+  utt.rate   = 0.78;
+  utt.pitch  = 1.0;
+  const voices = window.speechSynthesis.getVoices();
+  const zh = voices.find(v => v.lang.startsWith('zh'));
+  if (zh) utt.voice = zh;
+  window.speechSynthesis.speak(utt);
+}
+window.speechSynthesis.onvoiceschanged = () => {};
+</script>
+</body>
+</html>
